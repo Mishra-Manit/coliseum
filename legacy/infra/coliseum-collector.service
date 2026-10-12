@@ -1,0 +1,17 @@
+[Unit]
+Description=Coliseum Scout Research Collector (one Kalshi sweep into Postgres)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/coliseum/backend
+EnvironmentFile=/home/ubuntu/coliseum/backend/.env
+ExecStart=/home/ubuntu/coliseum/backend/venv/bin/python -m coliseum collector run
+Nice=10
+TimeoutStartSec=240
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=coliseum-collector

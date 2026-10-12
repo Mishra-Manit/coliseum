@@ -1,108 +1,29 @@
-# Git worktrees
-.worktrees/
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-!frontend/lib/
-!frontend/lib/**
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual Environment
-venv/
-env/
-ENV/
-.venv
-
-# Alembic
-backend/alembic/versions/*.pyc
-
-# Celery
-celerybeat-schedule
-celerybeat.pid
-
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
-
-# Frontend (Next.js / Node)
-frontend/node_modules
-frontend/.pnp
-frontend/.pnp.*
-frontend/.yarn/*
-!frontend/.yarn/patches
-!frontend/.yarn/plugins
-!frontend/.yarn/releases
-!frontend/.yarn/versions
-frontend/coverage
-frontend/.next/
-frontend/out/
-frontend/build
-frontend/.vercel
-frontend/*.tsbuildinfo
-frontend/next-env.d.ts
-
-# Environment Variables
+node_modules/
 .env*
-
-# Generated media
-chart-export-preview*.mp4
-
-# Logs
+!.env.example
+*.pem
 *.log
-logs/
-.logfire/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
+.DS_Store
 
-# Database
-*.db
-*.sqlite
-*.sqlite3
-
-# IDE
-.vscode/
-.idea/
-.claude/
+# Tool state
+.claude/settings.local.json
+.claude/worktrees/
+.claude/scheduled_tasks.lock
 .cursor/
 .factory/
 .pi/
 .zed/
-*.swp
-*.swo
-*~
+.vscode/
+.idea/
+.worktrees/
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Keys / Secrets
-*.pem
-backend/kalshi_private/kalshi_private_key.pem
-
-# Docs
-/docs/plans
-
-# Handoffs
-handoffs/
+# Legacy build and runtime artifacts
+legacy/backend/venv/
+legacy/backend/data/
+legacy/backend/kalshi_private/
+legacy/frontend/node_modules/
+legacy/frontend/.next/
+legacy/frontend/next-env.d.ts
+legacy/frontend/*.tsbuildinfo
+__pycache__/
+.eslintcache
