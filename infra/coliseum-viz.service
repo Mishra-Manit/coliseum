@@ -1,0 +1,13 @@
+[Unit]
+Description=Coliseum collector viewer (read-only, 127.0.0.1:9100)
+After=network-online.target postgresql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/coliseum
+EnvironmentFile=/home/ubuntu/coliseum/.env
+ExecStart=/home/ubuntu/.bun/bin/bun scripts/collector-viz.ts
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

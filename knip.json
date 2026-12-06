@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "workers/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "workers/**/*.ts",
+    "scripts/**/*.ts"
+  ],
+  "ignoreExportsUsedInFile": true
+}

@@ -1,156 +1,108 @@
-# CLAUDE.md
+# Coliseum
 
-## Spec Version
+A research collector that records the 90c+ Kalshi market universe every minute. A rules-based trading system that decides from this data comes later.
 
-- Current version: `1.9.0`
-- Versioning scheme: `MAJOR.MINOR.PATCH` (semantic versioning)
+This file is the repo-wide briefing for coding agents. Only rules needed in almost every session belong here; detail lives in `.claude/rules/`, the vocabulary in `CONTEXT.md`, and the current plan in `plans/collector-v1.md`. The old Python system lives in `legacy/` for reference only (`legacy/README.md`).
 
-> **CRITICAL**: Always activate the venv before running backend code:
-> ```bash
-> cd backend && source venv/bin/activate
-> ```
+---
 
-## What is Coliseum
+## Environment
 
-Autonomous prediction market trading system using PydanticAI agents on Kalshi. Agents: **Scout** (discovery) → **Analyst** (research) → **Trader** (execution) ← **Guardian** (monitoring).
+- **Runtime and package manager:** Bun. Always use `bun`, never `npm` or `yarn`.
+- **Language:** TypeScript strict with `noUncheckedIndexedAccess`.
+- **Data:** Drizzle on self-hosted Postgres 17 on the goodboy EC2 box.
+- **Search:** web and X search reach xAI Grok through `src/server/xai/search.ts`.
+- **Ops:** the collector runs on goodboy from a 1-minute systemd timer in `infra/`. The deployed tree is `~/coliseum` on goodboy, synced from the laptop (not a git checkout).
 
-## Project Structure
+---
 
-```
-backend/
-├── coliseum/
-│   ├── __main__.py          # CLI entry point
-│   ├── config.py            # Settings via get_settings()
-│   ├── llm_providers.py     # Model enums: OpenAIModel, AnthropicModel, FireworksModel
-│   ├── observability.py     # Logfire initialization
-│   ├── pipeline.py          # Full pipeline orchestration
-│   ├── runtime.py           # Runtime utilities
-│   ├── daemon.py            # Long-lived autonomous daemon with heartbeat loop
-│   ├── memory/              # Prompt memory + journal/error helpers
-│   │   ├── context.py       # Kalshi mechanics loader
-│   │   ├── decisions.py     # Decision memory helpers
-│   │   ├── enums.py         # Memory-related enums
-│   │   ├── journal.py       # Journal/error helpers
-│   │   └── _io.py           # I/O utilities
-│   ├── agents/
-│   │   ├── agent_factory.py # Agent construction helpers (OpenAI Responses API + WebSearchTool)
-│   │   ├── shared_tools.py  # Tools shared across agents
-│   │   ├── scout/           # Market discovery agent
-│   │   │   ├── main.py      # Scout orchestration
-│   │   │   ├── researcher.py # Scout web research (uses WebSearchTool)
-│   │   │   ├── filters.py   # Market filtering logic
-│   │   │   ├── models.py    # Scout data models
-│   │   │   └── prompts.py   # Scout prompts
-│   │   ├── analyst/         # Research + recommendation agent
-│   │   │   ├── main.py      # Analyst orchestration
-│   │   │   ├── researcher.py # Analyst web research (uses WebSearchTool)
-│   │   │   ├── recommender.py # Flip-risk recommendation sub-agent
-│   │   │   ├── market_type_context.py # Market-type-specific context
-│   │   │   ├── models.py    # Analyst data models
-│   │   │   ├── shared.py    # Shared analyst utilities
-│   │   │   └── prompts.py   # Analyst prompts
-│   │   ├── trader/          # Trade execution agent
-│   │   └── guardian/        # Position monitoring agent
-│   ├── api/
-│   │   ├── server.py        # FastAPI dashboard server
-│   │   ├── cache.py         # API caching
-│   │   ├── chart_export.py  # Chart export utilities
-│   │   └── parsing.py       # API response parsing
-│   ├── services/
-│   │   ├── supabase/        # SQLAlchemy models + async DB session
-│   │   │   ├── db.py        # Async DB session (get_db_session)
-│   │   │   ├── models.py    # SQLAlchemy ORM models
-│   │   │   └── repositories/ # Data access layer
-│   │   ├── kalshi/          # Kalshi API client
-│   │   └── telegram/        # Telegram notifications
-├── alembic/                 # Alembic migration environment
-├── alembic.ini              # Alembic configuration
-├── config.yaml              # Trading config (risk limits, schedules)
-└── requirements.txt
-```
-
-## Essential Commands
+## Commands
 
 ```bash
-python -m coliseum init                   # Initialize data directory
-python -m coliseum daemon                 # Start trading daemon + dashboard (production)
-python -m coliseum pipeline               # Run full pipeline once (testing/debug)
-python -m coliseum api                    # Start dashboard API only (no daemon)
-python -m coliseum scout                  # Run Scout manually
-python -m coliseum analyst --id <id>      # Run Analyst pipeline manually
-python -m coliseum trader --id <id>       # Run Trader agent manually
-python -m coliseum guardian               # Run Guardian reconciliation manually
-python -m coliseum status                 # Portfolio status
-python -m coliseum config                 # Display merged configuration
-alembic current                           # Show current DB migration revision
-alembic upgrade head                      # Apply all pending DB migrations
-alembic upgrade head --sql                # Preview migration SQL without applying
-# No tests are set up in this repository - do not use pytest
+bun run test             # vitest unit tests (tests/unit/)
+bun run smoke            # real Kalshi reads + balance + one xAI X search
+bun run collector        # one collector cycle against DATABASE_URL
+bun run viz              # read-only collector viewer; runs on goodboy as coliseum-viz.service (127.0.0.1:9100)
+bun run viz:open         # laptop: tunnel to the goodboy viewer and open http://localhost:9100
+bun run lint             # eslint, only when the user asks
+bun run knip             # unused files, exports and dependencies
 ```
 
-## Code Patterns
+### Critical warnings
 
-**Configuration:**
-```python
-from coliseum.config import get_settings
-settings = get_settings()  # Singleton, loads .env + config.yaml
+- **Never typecheck locally.** `bun run typecheck:fast` exists for CI only. Reason about types by reading the code.
+- **Database commands are the user's to run.** Edit `src/server/db/schema.ts`, then tell the user to run `bun run db:generate` and `bun run db:migrate`. Everything under `drizzle/` is generated, never hand-written. See `.claude/rules/database.md`.
+- **Paper mode is the default.** Trading live is a deliberate change to the trading constants, made by the user. No test or script places a real order unless the user says so in that message.
+- **Env vars** are read only through `requireEnv` in `src/server/env.ts`; a new one is added to `.env.example` in the same change.
+
+---
+
+## Git
+
+- `main` is the only long-lived branch. Feature branches are `manit/<description>`.
+- Commits are conventional (`feat:`, `fix:`, `refactor:`, `chore:`, `perf:`), under 72 characters. Stage paths explicitly; never `git add .`.
+- Agents leave changes uncommitted for the user to review unless asked to commit. Push explicitly to the feature branch: `git push origin HEAD:manit/<description>`.
+- Plan docs in `plans/` are never committed unless the user asks.
+
+---
+
+## Directory map
+
+```text
+src/lib/enums/          TS enums (DB-backed ones feed pgEnum)
+src/lib/types/          types only
+src/lib/constants/      tunables: collector.ts, models.ts, kalshi.ts
+src/lib/helpers/        pure helpers by <domain>/<concept>.ts
+src/lib/errors/         typed error classes
+src/server/             I/O: env.ts, db/ (schema, client), kalshi/, xai/
+workers/collector/      collector entry (systemd timer)
+scripts/                one-off tooling (smoke.ts)
+tests/unit/             vitest unit tests, mirroring src/lib/helpers/
+infra/                  systemd units
+legacy/                 retired Python system, reference only
 ```
 
-**LLM Models:**
-```python
-from coliseum.llm_providers import OpenAIModel, AnthropicModel, get_model_string
-model = get_model_string(OpenAIModel.GPT_5_MINI)  # "openai-responses:gpt-5-mini"
+---
+
+## Non-negotiable rules
+
+- **Money is integer $0.0001 units** in trading tables (95c = `9500`); convert only through `src/lib/helpers/kalshi/price-units.ts`. Collector tables use cents.
+- **Every order is a limit order with a time-in-force** (`ioc` or `gtc`). Kalshi has no market orders.
+- **`src/lib/` is pure.** I/O, env and clients live in `src/server/`; entry points live in `workers/` and `scripts/`.
+- **Enums over string unions; `type` over `interface`; no `any`; no inline object types** for inputs or outputs.
+- **No barrel files.** Import from the source module with the `@/` alias.
+- **Named exports with one-line JSDoc.** Export only what another module consumes.
+- **Services throw typed errors** from `src/lib/errors/`, never `{ success: false }`.
+- **Immutability, no ternaries, no dead code or TODOs.**
+- **Docs update with the change.** A change that invalidates a statement in this file, a `.claude/rules/` file or `CONTEXT.md` fixes it in the same change.
+
+---
+
+## File structure
+
+Every code file uses named sections with this divider (imports never get one):
+
+```typescript
+// /////////////////////////////////////////////
+/* Section Name */
+// /////////////////////////////////////////////
 ```
 
-**Database access:**
-```python
-from coliseum.services.supabase.db import get_db_session
+The order is Imports → Enums → Types → Constants → Helpers → the file's entry (Client, Service, Worker, Script or Tests). `.claude/rules/code-style.md` has the full table.
 
-async with get_db_session() as session:
-    ...
-```
+---
 
-**DB schema changes must go through Alembic**:
-1. Update SQLAlchemy models in `backend/coliseum/services/supabase/models.py`
-2. Generate or edit the Alembic revision in `backend/alembic/versions/`
-3. Apply with `alembic upgrade head`
+## Detailed rules and skills
 
-## Code Style
+| File | Scope |
+|---|---|
+| `.claude/rules/code-style.md` | TypeScript style, naming, exports, helpers, sections |
+| `.claude/rules/database.md` | Drizzle schema, migrations, access patterns |
+| `.claude/rules/testing.md` | Unit tests, smoke test, paper-only rule |
 
-- Type hints required on all functions
-- Pydantic models for all structured data
-- One-line docstrings (no verbose Args/Returns)
-- **Never** use `# ====` section separators
-- Inline comments: only for "why", never "what"
-- **No inline imports**: All imports must be at the top of the file. Never place `import` or `from ... import` inside functions, methods, or conditionals. Always assume imports will succeed.
+Read the matching rule file and two nearby examples before changing a subsystem. Existing code sets conventions; its logic is audited from first principles.
 
-## Critical Rules
-
-1. **Paper mode first**: `trading.paper_mode: true` in config.yaml
-2. **Limit orders only**: Never use market orders
-3. **Supabase is now the shared source of truth for bot state**: opportunities, portfolio state, positions, trades, decisions, and run-cycle data should persist online so multiple instances stay in sync
-4. **RSA key for Kalshi**: Set `RSA_PRIVATE_KEY_PATH` in .env
-5. **Alembic required for schema changes**: After any structural change to `backend/coliseum/services/supabase/models.py`, generate an Alembic migration and keep `online_db.md` in sync
-6. **Never hand-write Alembic migrations**: Always use `alembic revision --autogenerate -m "description"` to generate migration files, then review the output. Never create migration files manually.
-7. **Pipeline test always in paper mode**: After any backend pipeline change, validate by running `python -m coliseum pipeline`. **Never** set `trading.paper_mode: false` when testing — doing so places real-money orders on Kalshi. Confirm `paper_mode: true` in `backend/config.yaml` before every test run.
-8. **Use the correct Supabase Postgres URL**: `SUPABASE_DB_URL` must be a working Postgres connection string in `.env` before running Alembic commands
-
-## Bash Guidelines
-
-- Never pipe through `head`, `tail`, `less` (causes buffering issues)
-- Use command flags instead: `git log -n 10` not `git log | head -10`
-
-## Versioning Rules
-
-Every content change to this file requires a version bump. Choose the bump type based on impact:
-
-- **MAJOR** (`X.0.0`): Breaking policy changes or removed guidance that can change established agent/user workflows.
-- **MINOR** (`x.Y.0`): New features, new required workflows, new commands, new constraints, or expanded capabilities.
-- **PATCH** (`x.y.Z`): Clarifications, wording updates, typo fixes, formatting-only changes, and non-breaking refinements.
-
-Operational rules:
-
-1. If multiple change types are included in one edit, apply only the highest required bump.
-2. Do not skip versions.
-3. When uncertain between two bump levels, choose the higher one.
-5. Leave all changes in the main branch for me to review and merge; do not self-commit after running subagents.
+- **Any change that adds, removes or alters behavior** starts with the `col-implement` skill: grounded premises, one plan doc in `plans/`, then code.
+- **Any edit to `src/server/db/schema.ts` or a DB-backed enum** starts with the `col-db-design` skill.
+- **Understanding questions** ("how does a collector cycle work") use `col-explain`.
+- **Any document an agent reads** (this file, a rule, a skill, `CONTEXT.md`) is written with `col-writing-for-agents`.
