@@ -1,0 +1,9 @@
+// /////////////////////////////////////////////
+/* Enums */
+// /////////////////////////////////////////////
+
+/** The contract side of a binary Kalshi market. */
+export enum Side {
+  Yes = "yes",
+  No = "no",
+}

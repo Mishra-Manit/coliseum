@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Coliseum collector every minute
+
+[Timer]
+OnCalendar=*:*:00
+AccuracySec=1s
+Persistent=false
+Unit=coliseum-collector.service
+
+[Install]
+WantedBy=timers.target
